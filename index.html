@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b2c">
+  <title>EV3 Block Coder</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101b2c;
+      --panel: #19273b;
+      --panel-2: #21334b;
+      --line: #334860;
+      --text: #eef5ff;
+      --muted: #a7b8cc;
+      --green: #84d84e;
+      --blue: #62b9ff;
+      --orange: #ffb84d;
+      --red: #ff7373;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 12% 0%, #1c3150 0, var(--bg) 42rem);
+      color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    button, input, select { font: inherit; }
+    button {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--panel-2);
+      color: var(--text);
+      padding: .65rem .9rem;
+      cursor: pointer;
+      transition: background .15s, transform .15s, border-color .15s;
+    }
+    button:hover:not(:disabled) { background: #2a4260; border-color: #6280a2; transform: translateY(-1px); }
+    button:disabled { cursor: not-allowed; opacity: .48; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid #74beff;
+      outline-offset: 2px;
+    }
+    .wrap { max-width: 1160px; margin: auto; padding: 28px 20px 50px; }
+    header { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; margin-bottom: 22px; }
+    h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: -.04em; }
+    h2 { margin: 0 0 12px; font-size: 1.15rem; }
+    p { margin: .35rem 0; }
+    .subtle, .hint { color: var(--muted); }
+    .connection, .panel, .workspace {
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: color-mix(in srgb, var(--panel) 95%, transparent);
+      box-shadow: 0 12px 32px #0002;
+    }
+    .connection { min-width: 315px; padding: 15px; }
+    .connection-row { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #7a8da4; }
+    .dot.online { background: var(--green); box-shadow: 0 0 12px #84d84e88; }
+    .connection-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .connection button { font-size: .9rem; }
+    .notice {
+      padding: 12px 14px;
+      margin: 0 0 20px;
+      border: 1px solid #435a75;
+      border-radius: 12px;
+      color: #d7e6f8;
+      background: #17283e;
+      font-size: .92rem;
+    }
+    .notice strong { color: var(--orange); }
+    .layout { display: grid; grid-template-columns: 260px 1fr; gap: 18px; align-items: start; }
+    .panel, .workspace { padding: 18px; }
+    .palette { display: grid; gap: 9px; }
+    .add-block { display: flex; align-items: center; justify-content: space-between; text-align: left; }
+    .add-block span:first-child { display: flex; align-items: center; gap: 10px; }
+    .add-block .plus { color: var(--muted); font-size: 1.2rem; }
+    .icon {
+      display: inline-grid; place-items: center; flex: 0 0 auto;
+      width: 29px; height: 29px; border-radius: 8px; font-size: .85rem; font-weight: 800;
+    }
+    .drive-icon { color: #13220b; background: var(--green); }
+    .turn-icon { color: #171326; background: #b89aff; }
+    .wait-icon { color: #291a05; background: var(--orange); }
+    .stop-icon { color: #2b0d0d; background: var(--red); }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-bottom: 14px; }
+    .toolbar label { color: var(--muted); font-size: .9rem; }
+    select, input[type="number"] {
+      min-height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: .45rem .6rem;
+      background: #101b2c;
+      color: var(--text);
+    }
+    .toolbar .spacer { flex: 1; }
+    .primary { color: #14210d; background: var(--green); border-color: #a0ed72; font-weight: 750; }
+    .primary:hover:not(:disabled) { background: #9aea69; border-color: #b8ff8d; }
+    .danger { border-color: #9e4e53; background: #542f3a; }
+    .workspace { min-height: 370px; }
+    .block-list { display: grid; gap: 10px; }
+    .block {
+      display: flex; align-items: center; gap: 11px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--green);
+      border-radius: 11px;
+      background: #142238;
+    }
+    .block.turn { border-left-color: #b89aff; }
+    .block.wait { border-left-color: var(--orange); }
+    .block.stop { border-left-color: var(--red); }
+    .block .fields { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .block .fields input { width: 84px; }
+    .block .fields label { color: #cfdbeb; }
+    .block .fields select { min-width: 72px; }
+    .block-actions { display: flex; gap: 5px; }
+    .block-actions button { min-width: 38px; padding: .42rem; }
+    .block-actions .remove { color: #ffd2d2; }
+    .empty {
+      min-height: 285px; display: grid; place-content: center; text-align: center;
+      color: var(--muted); border: 2px dashed #3d526b; border-radius: 12px; padding: 20px;
+    }
+    .empty b { color: var(--text); font-size: 1.1rem; }
+    .footer-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 15px; }
+    .status { min-height: 24px; color: var(--muted); font-size: .92rem; }
+    .status.error { color: #ff9a9a; }
+    .small { font-size: .86rem; }
+    .secondary-actions { display: flex; gap: 8px; }
+    .file-input { display: none; }
+    @media (max-width: 760px) {
+      header { flex-direction: column; }
+      .connection { min-width: 0; width: 100%; }
+      .layout { grid-template-columns: 1fr; }
+      .palette { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .block { align-items: flex-start; }
+      .block-actions { flex-direction: column; }
+    }
+    @media (max-width: 470px) {
+      .wrap { padding: 20px 12px 35px; }
+      .palette { grid-template-columns: 1fr; }
+      .workspace, .panel { padding: 13px; }
+      .block { gap: 8px; padding: 10px; }
+      .block .fields input { width: 72px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div>
+        <h1>EV3 Block Coder</h1>
+        <p class="subtle">Made for Chromebook: build a movement program, connect your brick, and press Run.</p>
+      </div>
+      <section class="connection" aria-label="EV3 connection">
+        <div class="connection-row">
+          <span id="connectionDot" class="dot" aria-hidden="true"></span>
+          <strong id="connectionText">Not connected</strong>
+        </div>
+        <div class="connection-actions">
+          <button id="usbButton" type="button">Connect USB (recommended)</button>
+          <button id="serialButton" type="button">Connect Bluetooth / serial</button>
+          <button id="disconnectButton" type="button" hidden>Disconnect</button>
+        </div>
+      </section>
+    </header>
+
+    <div class="notice">
+      <strong>Chromebook setup:</strong> open this file in Chrome, connect the EV3 with a USB data cable (use a USB-C adapter if needed),
+      then choose <em>Connect USB</em> and approve the device prompt. Lift the robot's wheels, check the motor ports, and test at low power.
+      Bluetooth is less reliable: pair the EV3 in ChromeOS Settings first, then try <em>Connect Bluetooth / serial</em>.
+      It works only if ChromeOS offers the brick as a serial port; if it is missing from the picker, use USB.
+    </div>
+
+    <div class="layout">
+      <aside class="panel">
+        <h2>Choose a block</h2>
+        <p class="hint small">Blocks are added to the bottom of your program.</p>
+        <div class="palette">
+          <button class="add-block" data-kind="drive" type="button">
+            <span><span class="icon drive-icon">→</span>Drive forward</span><span class="plus">+</span>
+          </button>
+          <button class="add-block" data-kind="turn" type="button">
+            <span><span class="icon turn-icon">↻</span>Turn in place</span><span class="plus">+</span>
+          </button>
+          <button class="add-block" data-kind="wait" type="button">
+            <span><span class="icon wait-icon">Ⅱ</span>Wait</span><span class="plus">+</span>
+          </button>
+          <button class="add-block" data-kind="stop" type="button">
+            <span><span class="icon stop-icon">■</span>Stop motors</span><span class="plus">+</span>
+          </button>
+        </div>
+        <p class="hint small" style="margin-top:16px">Tip: use the arrows on a block to change the order.</p>
+      </aside>
+
+      <section class="workspace" aria-label="Program workspace">
+        <div class="toolbar">
+          <label for="leftPort">Left motor</label>
+          <select id="leftPort" aria-label="Left motor port">
+            <option value="1">A</option><option value="2" selected>B</option><option value="4">C</option><option value="8">D</option>
+          </select>
+          <label for="rightPort">Right motor</label>
+          <select id="rightPort" aria-label="Right motor port">
+            <option value="1">A</option><option value="2">B</option><option value="4" selected>C</option><option value="8">D</option>
+          </select>
+          <span class="spacer"></span>
+          <button id="sampleButton" type="button">Load example</button>
+          <button id="clearButton" type="button">Clear</button>
+        </div>
+        <div id="blocks" class="block-list" aria-live="polite"></div>
+        <div class="footer-row">
+          <div class="secondary-actions">
+            <button id="saveButton" type="button">Save</button>
+            <button id="openButton" type="button">Open</button>
+            <input id="fileInput" class="file-input" type="file" accept=".json,application/json">
+          </div>
+          <div class="secondary-actions">
+            <button id="stopButton" class="danger" type="button" disabled>Stop now</button>
+            <button id="runButton" class="primary" type="button">▶ Run program</button>
+          </div>
+        </div>
+        <div id="status" class="status" role="status" aria-live="polite"></div>
+      </section>
+    </div>
+  </main>
+  <script>
+    (() => {
+      "use strict";
+      const $ = (selector) => document.querySelector(selector);
+      const blocksEl = $("#blocks");
+      const statusEl = $("#status");
+      const state = { blocks: [], transport: null, controller: null, runPromise: null, counter: 1 };
+      const portNames = { 1: "A", 2: "B", 4: "C", 8: "D" };
+
+      function setStatus(message, isError = false) {
+        statusEl.textContent = message;
+        statusEl.classList.toggle("error", isError);
+      }
+
+      function setConnected(label, connected) {
+        $("#connectionText").textContent = label;
+        $("#connectionDot").classList.toggle("online", connected);
+        $("#disconnectButton").hidden = !connected;
+        $("#usbButton").disabled = connected;
+        $("#serialButton").disabled = connected;
+      }
+
+      function newBlock(kind) {
+        if (kind === "drive") return { kind, power: 25, seconds: 1 };
+        if (kind === "turn") return { kind, power: 20, seconds: 0.6, direction: "right" };
+        if (kind === "wait") return { kind, seconds: 1 };
+        return { kind: "stop" };
+      }
+
+      function safeNumber(value, min, max, fallback) {
+        const n = Number(value);
+        return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+      }
+
+      function render() {
+        blocksEl.replaceChildren();
+        if (!state.blocks.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty";
+          empty.innerHTML = "<b>Your program is empty</b><span>Add a block from the left to get started.</span>";
+          blocksEl.append(empty);
+          return;
+        }
+        state.blocks.forEach((block, index) => {
+          const row = document.createElement("div");
+          row.className = `block ${block.kind}`;
+          const icon = document.createElement("span");
+          icon.className = `icon ${block.kind}-icon`;
+          icon.textContent = { drive: "→", turn: "↻", wait: "Ⅱ", stop: "■" }[block.kind];
+          row.append(icon);
+          const fields = document.createElement("div");
+          fields.className = "fields";
+          if (block.kind === "drive" || block.kind === "turn") {
+            addLabelledInput(fields, "Power", "power", block.power, 1, 100, 1, "%");
+            if (block.kind === "turn") {
+              const label = document.createElement("label");
+              label.textContent = "Direction";
+              const select = document.createElement("select");
+              select.dataset.field = "direction";
+              select.setAttribute("aria-label", "Turn direction");
+              select.innerHTML = '<option value="right">right</option><option value="left">left</option>';
+              select.value = block.direction || "right";
+              fields.append(label, select);
+            }
+            addLabelledInput(fields, "For", "seconds", block.seconds, 0.1, 30, 0.1, "seconds");
+          } else if (block.kind === "wait") {
+            addLabelledInput(fields, "Wait", "seconds", block.seconds, 0.1, 30, 0.1, "seconds");
+          } else {
+            const name = document.createElement("strong");
+            name.textContent = "Stop both drive motors";
+            fields.append(name);
+          }
+          row.append(fields);
+          const actions = document.createElement("div");
+          actions.className = "block-actions";
+          actions.append(actionButton("↑", "Move block up", () => moveBlock(index, -1), index === 0));
+          actions.append(actionButton("↓", "Move block down", () => moveBlock(index, 1), index === state.blocks.length - 1));
+          actions.append(actionButton("×", "Delete block", () => { state.blocks.splice(index, 1); render(); }, false, "remove"));
+          row.append(actions);
+          fields.addEventListener("change", (event) => {
+            const field = event.target.dataset.field;
+            if (!field) return;
+            if (field === "direction") block.direction = event.target.value;
+            else block[field] = field === "power"
+              ? safeNumber(event.target.value, 1, 100, 25)
+              : safeNumber(event.target.value, 0.1, 30, 1);
+            render();
+          });
+          blocksEl.append(row);
+        });
+      }
+
+      function addLabelledInput(container, labelText, field, value, min, max, step, suffix) {
+        const label = document.createElement("label");
+        label.textContent = labelText;
+        const input = document.createElement("input");
+        input.type = "number";
+        input.min = min;
+        input.max = max;
+        input.step = step;
+        input.value = value;
+        input.dataset.field = field;
+        input.setAttribute("aria-label", `${labelText} ${suffix}`);
+        const unit = document.createElement("span");
+        unit.textContent = suffix;
+        container.append(label, input, unit);
+      }
+
+      function actionButton(text, label, action, disabled, extraClass = "") {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = text;
+        button.title = label;
+        button.setAttribute("aria-label", label);
+        button.disabled = disabled;
+        if (extraClass) button.classList.add(extraClass);
+        button.addEventListener("click", action);
+        return button;
+      }
+
+      function moveBlock(index, offset) {
+        const next = index + offset;
+        if (next < 0 || next >= state.blocks.length) return;
+        [state.blocks[index], state.blocks[next]] = [state.blocks[next], state.blocks[index]];
+        render();
+      }
+
+      function encodeDirectCommand(bytecodes) {
+        const length = 7 + bytecodes.length;
+        const packet = new Uint8Array(length + 2);
+        const view = new DataView(packet.buffer);
+        view.setUint16(0, length, true);
+        view.setUint16(2, state.counter++ & 0xffff, true);
+        packet[4] = 0x80;
+        view.setUint16(5, 0, true);
+        view.setUint16(7, 0, true);
+        packet.set(bytecodes, 9);
+        return packet;
+      }
+
+      function outputPower(portMask, power) {
+        return [0xA4, 0x00, portMask, 0x81, power & 0xff];
+      }
+      function outputStart(portMask) { return [0xA6, 0x00, portMask]; }
+      function outputStop(portMask) { return [0xA3, 0x00, portMask, 0x01]; }
+
+      async function send(bytecodes) {
+        if (!state.transport) throw new Error("Connect to your EV3 brick first.");
+        await state.transport.send(encodeDirectCommand(bytecodes));
+      }
+
+      function sleep(ms, signal) {
+        return new Promise((resolve, reject) => {
+          if (signal.aborted) return reject(new DOMException("Stopped", "AbortError"));
+          const timer = setTimeout(resolve, ms);
+          signal.addEventListener("abort", () => {
+            clearTimeout(timer);
+            reject(new DOMException("Stopped", "AbortError"));
+          }, { once: true });
+        });
+      }
+
+      async function drive(block, signal, leftPort, rightPort) {
+        if (leftPort === rightPort) throw new Error("Choose different ports for the left and right motors.");
+        const leftPower = Math.round(block.power);
+        const rightPower = block.kind === "turn"
+          ? (block.direction === "left" ? leftPower : -leftPower)
+          : leftPower;
+        const mask = leftPort | rightPort;
+        const command = [
+          ...outputPower(leftPort, leftPower),
+          ...outputPower(rightPort, rightPower),
+          ...outputStart(mask)
+        ];
+        await send(command);
+        await sleep(block.seconds * 1000, signal);
+        await send(outputStop(mask));
+      }
+
+      async function executeBlock(block, signal, ports) {
+        if (signal.aborted) throw new DOMException("Stopped", "AbortError");
+        if (block.kind === "drive" || block.kind === "turn") return drive(block, signal, ports.left, ports.right);
+        if (block.kind === "wait") return sleep(block.seconds * 1000, signal);
+        if (block.kind === "stop") return send(outputStop(0x0f));
+      }
+
+      async function runProgram() {
+        if (!state.transport) {
+          setStatus("Connect your EV3 using USB or a supported Bluetooth serial port before running.", true);
+          return;
+        }
+        if (!state.blocks.length) {
+          setStatus("Add at least one block before running.", true);
+          return;
+        }
+        const program = state.blocks.map(block => ({ ...block }));
+        const ports = { left: Number($("#leftPort").value), right: Number($("#rightPort").value) };
+        if (ports.left === ports.right && program.some(b => b.kind === "drive" || b.kind === "turn")) {
+          setStatus("Choose different ports for the left and right motors.", true);
+          return;
+        }
+        const controller = new AbortController();
+        state.controller = controller;
+        $("#runButton").disabled = true;
+        $("#stopButton").disabled = false;
+        $("#sampleButton").disabled = true;
+        setStatus("Running program…");
+        try {
+          for (let i = 0; i < program.length; i++) {
+            if (controller.signal.aborted) break;
+            await executeBlock(program[i], controller.signal, ports);
+          }
+          if (!controller.signal.aborted) setStatus("Program finished.");
+        } catch (error) {
+          if (error.name === "AbortError") setStatus("Program stopped.");
+          else setStatus(error.message || "The program could not be sent to the EV3.", true);
+        } finally {
+          try { await send(outputStop(0x0f)); }
+          catch (error) { setStatus(`Could not send the final stop command: ${error.message}`, true); }
+          state.controller = null;
+          $("#runButton").disabled = false;
+          $("#stopButton").disabled = true;
+          $("#sampleButton").disabled = false;
+        }
+      }
+
+      function makeTransport(write, close, label) {
+        let queue = Promise.resolve();
+        return {
+          label,
+          send(packet) {
+            queue = queue.catch(() => {}).then(() => write(packet));
+            return queue;
+          },
+          close
+        };
+      }
+
+      async function connectUsb() {
+        if (!navigator.usb) throw new Error("WebUSB is unavailable. Open this file in Chrome on your Chromebook.");
+        const device = await navigator.usb.requestDevice({ filters: [{ vendorId: 0x0694 }] });
+        await device.open();
+        if (!device.configuration) await device.selectConfiguration(1);
+        const match = device.configuration.interfaces
+          .map(iface => ({ iface, alternate: iface.alternates.find(alt =>
+            alt.endpoints.some(ep => ep.direction === "out" && ep.type === "bulk")) }))
+          .find(item => item.alternate);
+        if (!match) throw new Error("No EV3 USB bulk output interface was found.");
+        await device.claimInterface(match.iface.interfaceNumber);
+        if (match.iface.alternate.alternateSetting !== match.alternate.alternateSetting) {
+          await device.selectAlternateInterface(match.iface.interfaceNumber, match.alternate.alternateSetting);
+        }
+        const endpoint = match.alternate.endpoints.find(ep => ep.direction === "out" && ep.type === "bulk").endpointNumber;
+        state.transport = makeTransport(async packet => {
+          const result = await device.transferOut(endpoint, packet);
+          if (result.status !== "ok") throw new Error(`USB write failed (${result.status}).`);
+        }, async () => {
+          await device.close();
+        }, "USB");
+        setConnected("Connected by USB", true);
+        setStatus("Connected. Add blocks and press Run.");
+      }
+
+      async function connectSerial() {
+        if (!("serial" in navigator)) throw new Error("Web Serial is unavailable in this Chrome session. Use the USB connection.");
+        const port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 115200 });
+        const writer = port.writable.getWriter();
+        state.transport = makeTransport(packet => writer.write(packet), async () => {
+          writer.releaseLock();
+          await port.close();
+        }, "Bluetooth / serial");
+        setConnected("Connected by serial", true);
+        setStatus("Connected. Add blocks and press Run.");
+      }
+
+      async function disconnect() {
+        if (state.controller) state.controller.abort();
+        if (state.runPromise) await state.runPromise;
+        const transport = state.transport;
+        state.transport = null;
+        if (transport) {
+          try { await transport.close(); }
+          catch (error) { setStatus(`Disconnect error: ${error.message}`, true); }
+        }
+        setConnected("Not connected", false);
+        if (!statusEl.classList.contains("error")) setStatus("Disconnected.");
+      }
+
+      function loadExample() {
+        state.blocks = [
+          { kind: "drive", power: 20, seconds: 1 },
+          { kind: "turn", power: 20, seconds: 0.6, direction: "right" },
+          { kind: "drive", power: 20, seconds: 1 },
+          { kind: "stop" }
+        ];
+        render();
+        setStatus("Example loaded. Adjust the ports and power for your robot.");
+      }
+
+      function saveProject() {
+        const project = { version: 1, leftPort: $("#leftPort").value, rightPort: $("#rightPort").value, blocks: state.blocks };
+        const blob = new Blob([JSON.stringify(project, null, 2)], { type: "application/json" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = "ev3-program.json";
+        link.click();
+        URL.revokeObjectURL(link.href);
+      }
+
+      async function openProject(file) {
+        try {
+          const data = JSON.parse(await file.text());
+          if (!data || !Array.isArray(data.blocks) || data.blocks.length > 200 ||
+              data.blocks.some(block => !block || !["drive", "turn", "wait", "stop"].includes(block.kind))) {
+            throw new Error("That file is not a valid EV3 Block Coder project.");
+          }
+          state.blocks = data.blocks.map(block => {
+            if (block.kind === "stop") return { kind: "stop" };
+            const seconds = safeNumber(block.seconds, 0.1, 30, 1);
+            if (block.kind === "wait") return { kind: "wait", seconds };
+            return {
+              kind: block.kind,
+              power: safeNumber(block.power, 1, 100, 25),
+              seconds,
+              ...(block.kind === "turn" ? { direction: block.direction === "left" ? "left" : "right" } : {})
+            };
+          });
+          if ([1, 2, 4, 8].includes(Number(data.leftPort))) $("#leftPort").value = data.leftPort;
+          if ([1, 2, 4, 8].includes(Number(data.rightPort))) $("#rightPort").value = data.rightPort;
+          render();
+          setStatus("Project opened.");
+        } catch (error) { setStatus(error.message || "Could not open project.", true); }
+      }
+
+      document.querySelectorAll(".add-block").forEach(button => {
+        button.addEventListener("click", () => {
+          state.blocks.push(newBlock(button.dataset.kind));
+          render();
+          setStatus(`${button.textContent.trim().replace("+", "").trim()} block added.`);
+        });
+      });
+      $("#usbButton").addEventListener("click", () => connectUsb().catch(error => {
+        if (error.name !== "NotFoundError") setStatus(error.message, true);
+      }));
+      $("#serialButton").addEventListener("click", () => connectSerial().catch(error => {
+        if (error.name !== "NotFoundError") setStatus(error.message, true);
+      }));
+      $("#disconnectButton").addEventListener("click", disconnect);
+      $("#runButton").addEventListener("click", () => {
+        const promise = runProgram();
+        state.runPromise = promise;
+        promise.finally(() => {
+          if (state.runPromise === promise) state.runPromise = null;
+        });
+      });
+      $("#stopButton").addEventListener("click", async () => {
+        if (state.controller) state.controller.abort();
+        try { await send(outputStop(0x0f)); }
+        catch (error) { setStatus(`Stop command failed: ${error.message}`, true); }
+      });
+      $("#clearButton").addEventListener("click", () => { state.blocks = []; render(); setStatus("Program cleared."); });
+      $("#sampleButton").addEventListener("click", loadExample);
+      $("#saveButton").addEventListener("click", saveProject);
+      $("#openButton").addEventListener("click", () => $("#fileInput").click());
+      $("#fileInput").addEventListener("change", event => {
+        const file = event.target.files[0];
+        if (file) openProject(file);
+        event.target.value = "";
+      });
+      render();
+    })();
+  </script>
+</body>
+</html>
